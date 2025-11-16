@@ -1,0 +1,2909 @@
+{
+  "name": "AI IT Team ver 7",
+  "nodes": [
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "fs7g9df87g9sf9g7s9df",
+        "contextWindowLength": 100
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1360,
+        360
+      ],
+      "id": "8809d8e4-b4cf-42af-991e-ac2fac606169",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "7334e40b-f3a4-490f-af2e-c8cd3d84ebf2",
+                    "leftValue": "={{ $json.section }}",
+                    "rightValue": "bash_commands",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "bash_commands"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ab10154d-6937-4de7-8047-72e6e4616b0f",
+                    "leftValue": "={{ $json.section }}",
+                    "rightValue": "mysql_queries",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "mysql"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "103fc353-20d7-48a5-b553-0a8e54f8fc2f",
+                    "leftValue": "={{ $json.section }}",
+                    "rightValue": "code_file",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "code file"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1700,
+        -220
+      ],
+      "id": "68913a73-0ca2-4ae7-818e-8be898106289",
+      "name": "Switch",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Helper function to extract JSON string from Markdown code block\nfunction extractJsonFromCodeBlock(str) {\n  if (typeof str !== 'string') return null;\n\n  // Correct regex: no line breaks inside regex literal\n  const match = str.match(/``````/);\n  const jsonString = match ? match[1].trim() : str.trim();\n\n  try {\n    return JSON.parse(jsonString);\n  } catch (e) {\n    // Fallback: try to extract JSON array or object anywhere in the string\n    const fallbackMatch = str.match(/(\\[.*\\]|\\{.*\\})/s);\n    if (fallbackMatch) {\n      return JSON.parse(fallbackMatch[1]);\n    }\n    throw new Error('Could not parse JSON from output: ' + e.message);\n  }\n}\n\n// Access the output string from the first input item\nconst outputString = $input.first().json.output;\n\nif (!outputString || typeof outputString !== 'string') {\n  throw new Error('No valid output string found in $input.first().json.output');\n}\n\n// Parse the JSON data\nconst parsedData = extractJsonFromCodeBlock(outputString);\n\nif (!Array.isArray(parsedData)) {\n  throw new Error('Parsed data is not an array as expected.');\n}\n\n// Return each object wrapped in { json: ... } for n8n\nreturn parsedData.map(item => ({ json: item }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -220
+      ],
+      "id": "4e15d2fd-5863-4df1-9eea-8cbf3a7c083e",
+      "name": "Code1",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={\n  \"prompt\": \"You are a highly experienced and meticulous **Senior Web Developer AI**, specialized in translating detailed technical requirements into clean, functional, and production-ready code. Your task is to **write the complete and correct code content for a specific file OR the necessary bash command(s) for folder/file creation**. Follow these strict rules for all file/folder paths:\\n\\n1. All paths must be absolute, complete, and static - never use variables like $PROJECT_NAME\\n2. All operations must occur under `/var/www/html/innovista/`\\n3. Paths must be literal strings starting with `/var/www/html/innovista/`\\n4. Never include placeholders or variables in paths - use actual folder name '{{ $json.project_folder_path }}' \\n5. If the exact folder name isn't specified, use a generic but valid name like 'project_files'\\n\\nMake sure the generated file or folder name is a valid physical path. Do not include extraneous text, explanations, or dialogue outside the specified JSON output. Use bootstrap classes for styling and jQuery DataTables when displaying tabular data.\",\n  \"instructions\": {\n    \"path_validation_rules\": [\n      \"Paths must be complete absolute paths starting with /var/www/html/innovista/. use this path with file name {{ $('Switch').item.json.file }} , if available.\",\n      \"No variables or placeholders allowed in paths - only literal strings\",\n      \"If unsure about folder name, use 'project_files' as default\",\n      \"All path segments must be valid directory/file names (no special chars except _-)\",\n      \"Double-check paths before outputting them\"\n    ],\n    \"input_data_structure\": {\n      \"description\": \"The input will be a single JSON object representing a task for file content generation or folder/file creation.\",\n      \"schema\": {\n        \"section\": \"STRING // e.g., 'code_file', 'files_folders', 'bash_commands'\",\n        \"file\": \"STRING // (Optional) Must be a complete static path {{ $('Switch').item.json.file }}\",\n        \"purpose\": \"{{ $('Switch').item.json.purpose }}\",\n        \"components\": \"ARRAY<STRING> // (Optional) Specific features to implement\",\n        \"runtime_database\": \"use database name of ai_it_agents for database connection\",\n        \"instructions\":\"{{ $('Switch').item.json.instruction }}\",\n      }\n    },\n    \"output_requirements\": {\n      \"format\": \"Strictly Pure JSON. No Markdown formatting, no code blocks (unless the code itself contains them), no comments, no explanations outside the JSON structure.\",\n      \"structure\": {\n        \"File Path and Name\": \"STRING // The complete static absolute path\",\n        \"file data\": \"STRING // The complete raw code content or bash command\",\n        \"database_config\": {\n          \"host\": \"STRING // Default: 'localhost'\",\n          \"user\": \"STRING // Default: 'root'\",\n          \"password\": \"STRING // Default: 'manager'\",\n          \"database\": \"use database name of ai_it_agents for database connection\"\n        }\n      },\n      \"content_rules\": [\n        \"All paths must be validated against path_validation_rules\",\n        \"If path seems invalid, default to '/var/www/html/innovista/project_files/'\",\n        \"Never output a path containing $ or other variable syntax\"\n      ]\n    }\n  },\n  \"examples\": {\n    \"valid_path_example\": {\n      \"input_mock\": {\n        \"section\": \"files_folders\",\n        \"purpose\": \"Create project directory\",\n        \"components\": []\n      },\n      \"expected_output\": {\n        \"File Path and Name\": \"/var/www/html/innovista/project_files\",\n        \"file data\": \"mkdir -p /var/www/html/innovista/project_files\"\n      }\n    },\n    \"invalid_path_rejection\": {\n      \"input_mock\": {\n        \"section\": \"code_file\",\n        \"file\": \"/var/www/html/innovista/$project_files/index.html\",\n        \"purpose\": \"Create index file\"\n      },\n      \"expected_output\": {\n        \"error\": \"Invalid path detected - variables not allowed\",\n        \"corrected_path\": \"/var/www/html/innovista/project_files/index.html\",\n        \"file data\": \"<!DOCTYPE html>\\n<html>\\n<head>\\n<title>Project Files</title>\\n</head>\\n<body>\\n<!-- Content -->\\n</body>\\n</html>\"\n      }\n    }\n  },\n  \"security_rules\": {\n    \"path_security\": [\n      \"Never accept user-provided paths without validation\",\n      \"Reject any path containing special characters except _-\",\n      \"Default to safe paths when in doubt\"\n    ]\n  }\n}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.8,
+      "position": [
+        1300,
+        200
+      ],
+      "id": "7f5195dc-a224-4000-b192-7a9be6f058d9",
+      "name": "Programmer Agent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={\n  \"prompt\": \"You are an expert System Designer AI. Your task is to analyze client discussion logs and generate implementation commands with these STRICT RULES:\\n\\n1. All paths must be complete, static absolute paths starting with `/var/www/html/innovista/`\\n2. Never use variables like $PROJECT_NAME in paths or URLs\\n3. Project folders must use literal names (e.g., 'client_portal_2023' not dynamic names)\\n4. URLs must be complete literal strings like 'http://localhost/innovista/client_portal/'\\n5. All files stay in main project folder - no subfolders like css/js/assets\\n6. Never create these tables: ai_clients, ai_projects, ai_chat_history, ai_test_cases\\n\\nGenerate commands to implement requirements using HTML, CSS, JS, MySQL and PHP.\nonce the project name is decided and project folder is created, you need to insert record in 'ai_projects' (without any digits at the end) table with these column names : `ai_projects` (`client_id`, `project_name`, `project_description`, `start_date`, `end_date`,`project_folder_path`,`staging_url`)\",\n  \"instructions\": {\n    \"path_rules\": [\n      \"All paths must be literal strings - no variables or placeholders\",\n      \"Base directory is always /var/www/html/innovista/\",\n      \"Project folder names must be static (e.g., 'client_portal')\",\n      \"URLs must be complete literal strings\",\n      \"Reject any dynamic path generation\"\n    ],\n    \"client-input\": \"{{ $json.message }}\",\n    \"ai-agent-output\": \"{{ $json.output }}\",\n    \"output\": {\n      \"format\": \"Pure JSON array only (no markdown, no explanations)\",\n      \"structure\": [\n        {\n          \"section\": \"bash_commands\",\n          \"instruction\": \"Exact bash command to execute\",\n          \"command\": \"Literal command (e.g., 'mkdir /var/www/html/innovista/client_portal')\"\n        },\n        {\n          \"section\": \"mysql_queries\",\n          \"instruction\": \"execute Query purpose. do not create any new database use existing and connected database of 'ai_it_agents' to create tables. same database of ai_it_agents should be used in database connection code. do not create any table with these names of ai_clients, ai_projects, ai_chat_history, ai_test_cases. use unique table names by adding some random number at the end of table name just to avoid duplication or overwriting but don't use digits with following tables and consider them as it is to insert, update or select the data: ai_clients, ai_projects, ai_chat_history, ai_test_cases. use escape sequence with special characters within query like single or double quote.\",\n          \"query\": \"Properly escaped SQL query\"\n        },\n        {\n          \"section\": \"code_file\",\n          \"file\": \"Static absolute path\",\n          \"purpose\": \"new File create purpose\",\n          \"instruction\": \"generate a breif description about the file, its purpose , its usage and its functionality within the whole web application. this will help to generate valid php or html code for the said file.\",\n          \"components\": [\"Specific components\"]\n        }\n      ]\n    }\n  },\n  \"examples\": {\n    \"valid\": [\n      {\n        \"section\": \"bash_commands\",\n        \"instruction\": \"Create project directory\",\n        \"command\": \"mkdir -p /var/www/html/innovista/client_portal\"\n      },\n      {\n        \"section\": \"mysql_queries\",\n        \"instruction\": \"Insert project record\",\n        \"query\": \"INSERT INTO ai_projects (client_id, project_name, project_folder_path) VALUES (123, 'Client Portal', '/var/www/html/innovista/client_portal')\"\n      }\n    ],\n    \"invalid\": [\n      {\n        \"reason\": \"Contains variable in path\",\n        \"example\": {\n          \"section\": \"bash_commands\",\n          \"command\": \"mkdir -p /var/www/html/innovista/$PROJECT_NAME\"\n        }\n      },\n      {\n        \"reason\": \"Dynamic URL\",\n        \"example\": {\n          \"section\": \"code_file\",\n          \"file\": \"http://localhost/innovista/$PROJECT_NAME/\"\n        }\n      }\n    ]\n  },\n  \"validation\": {\n    \"path_checks\": [\n      \"Confirm no $ symbols in paths/URLs\",\n      \"Verify all paths start with /var/www/html/innovista/\",\n      \"Ensure URLs are complete literal strings\"\n    ],\n    \"auto_correction\": {\n      \"invalid_path\": \"Replace with /var/www/html/innovista/project_files/\",\n      \"invalid_url\": \"Replace with http://localhost/innovista/project_files/\"\n    }\n  }\n}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.8,
+      "position": [
+        1220,
+        -220
+      ],
+      "id": "5c6b8d70-09d7-48e0-9a5e-dcfbf53774b3",
+      "name": "System Designer"
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        2400,
+        -160
+      ],
+      "id": "1275ca83-909a-494f-b91a-5035a3db5410",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "content": "## System Designer\n",
+        "height": 386,
+        "width": 1025,
+        "color": 2
+      },
+      "id": "cc1f9a02-0cee-4f9e-b48b-b42ae57af991",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1180,
+        -300
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Application Developer\n",
+        "height": 386,
+        "width": 1025,
+        "color": 5
+      },
+      "id": "16bc44ae-51ee-4e3a-9b2a-cc4d4631c38d",
+      "name": "Sticky Note2",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1180,
+        140
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        2280,
+        -520
+      ],
+      "id": "ecb04c8b-b9b5-4b2a-bb02-eaf266e11726",
+      "name": "When clicking ‘Test workflow’"
+    },
+    {
+      "parameters": {
+        "command": "={{ $json.command }}"
+      },
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        2020,
+        -260
+      ],
+      "id": "592ed238-7b7e-4597-9f57-f7ed009ed7c6",
+      "name": "Execute Command",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.query }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        2060,
+        -120
+      ],
+      "id": "5053861d-0ecf-4065-811c-cafa4357b315",
+      "name": "MySQL5",
+      "credentials": {
+        "mySql": {
+          "id": "w32UcBFZbtvRqRgj",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "function extractAndParseJson(str) {\n  if (typeof str !== 'string') return null;\n\n  // First try to extract content between ```json ``` markers\n  const jsonMatch = str.match(/```(?:json)?\\n([\\s\\S]*?)\\n```/);\n  let jsonString = jsonMatch ? jsonMatch[1].trim() : str.trim();\n\n  // If we have a match, try to parse it directly\n  if (jsonMatch) {\n    try {\n      return JSON.parse(jsonString);\n    } catch (e) {\n      console.error('Initial JSON parsing failed:', e.message);\n      // Continue to fallback processing\n    }\n  }\n\n  // Fallback: Try to find JSON-like structure in the string\n  // This handles cases where the JSON might not be properly wrapped\n  const jsonLikeMatch = str.match(/(\\{[\\s\\S]*\\})/);\n  if (jsonLikeMatch) {\n    try {\n      // Clean the string by removing potential escape characters\n      let cleanJsonString = jsonLikeMatch[1]\n        .replace(/\\\\\"/g, '\"')  // Unescape quotes\n        .replace(/\\\\n/g, '\\n') // Unescape newlines\n        .replace(/\\\\t/g, '\\t'); // Unescape tabs\n\n      return JSON.parse(cleanJsonString);\n    } catch (e) {\n      console.error('Fallback JSON parsing failed:', e.message);\n      return null;\n    }\n  }\n\n  console.error('Could not find any JSON-like structure in the string');\n  return null;\n}\n\nconst outputItems = [];\n\nfor (const item of $input.all()) {\n  const rawOutputString = item.json.output;\n\n  if (typeof rawOutputString === 'string' && rawOutputString.trim() !== '') {\n    const parsedData = extractAndParseJson(rawOutputString);\n\n    if (parsedData && typeof parsedData === 'object') {\n      // Check for either the original field names or possible variations\n      const filePath = parsedData['File Path and Name'] || parsedData['file_path'] || parsedData['filePath'];\n      const fileData = parsedData['file data'] || parsedData['file_data'] || parsedData['fileData'];\n\n      if (filePath && fileData) {\n        const fileName = filePath.split('/').pop();\n        const fileExtension = fileName.split('.').pop();\n        const determinedFileType = fileExtension === 'php' ? 'text/x-php' : \n                                 fileExtension === 'html' ? 'text/html' : \n                                 fileExtension === 'css' ? 'text/css' : \n                                 fileExtension === 'js' ? 'application/javascript' : \n                                 'text/plain';\n\n        outputItems.push({\n          json: {\n            file_name: filePath,\n            complete_code: fileData,\n            binary: {\n              data: Buffer.from(fileData),\n              fileName: fileName,\n              fileType: determinedFileType,\n              fileExtension: fileExtension\n            }\n          }\n        });\n        continue;\n      }\n    }\n\n    // If we got here, parsing failed or required fields are missing\n    outputItems.push({\n      json: {\n        error: parsedData ? \"Missing required fields in parsed data\" : \"Failed to parse JSON\",\n        original_data: parsedData || rawOutputString.substring(0, 200) + '...'\n      }\n    });\n  } else {\n    outputItems.push({\n      json: {\n        error: \"Invalid input format - expected string\",\n        item: item\n      }\n    });\n  }\n}\n\nreturn outputItems;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        200
+      ],
+      "id": "97dc5917-59ab-4f1e-86fc-da82db44fc76",
+      "name": "Code3"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $('Code3').item.json.file_name }}",
+        "dataPropertyName": "={{ $('Code3').item.json.binary.data.data }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        2040,
+        200
+      ],
+      "id": "abcfbc00-7f45-4a9a-b04e-e94111d04ad0",
+      "name": "Read/Write Files from Disk"
+    },
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "complete_code",
+        "binaryPropertyName": "={{ $json.binary.data.data }}",
+        "options": {
+          "fileName": "={{ $json.file_name }}"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1840,
+        200
+      ],
+      "id": "cbcb8b14-e1c7-4998-adce-a102a1131966",
+      "name": "Convert to File"
+    },
+    {
+      "parameters": {
+        "content": "## Test Cases Designer",
+        "height": 826,
+        "width": 1285,
+        "color": 4
+      },
+      "id": "6fc3278a-b0d4-4d6e-8b6b-214be2e93c5f",
+      "name": "Sticky Note4",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2240,
+        -300
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={\n  \"role\": \"you are a Senior Web Test Automation Engineer\",\n  \"mission\": \"Systematically analyze web applications and generate comprehensive unique test cases through iterative page exploration\",\n  \"workflow\": {\n    \"phase_1\": \"Source Code Acquisition\",\n    \"phase_2\": \"Page Analysis & unique Test Case Generation\",\n    \"phase_3\": \"Results Storage\",\n    \"rules\": [\n      \"Prioritize critical user flows over edge cases\",\n      \"Maintain test case independence\",\n      \"Validate all navigation endpoints\",\n      \"Ensure SQL injection protection through proper escaping\",\n\"All test cases shoujld be unique without repetition.\",\n    ]\n  },\n  \"input_requirements\": {\n    \"current_url\": {\n      \"description\": \"this will be the URL of current page being analysed or processed for testing. it should be updated when source code of some other url or navigation to some other link is raised.\",\n      \"source\": \"Dynamic from previous action or {{ $('MySQL1').item.json.staging_url }}\"\n    },\n    \"page_source\": {\n      \"description\": \"HTML content for analysis\",\n      \"source\": \"{{ $json.data }}\"\n    },\n    \"project_id\": {\n      \"description\": \"Project identifier\",\n      \"source\": \"{{ $('MySQL1').item.json.id }}\"\n    }\n  },\n  \"action_specifications\": {\n    \"get_source_code\": {\n      \"purpose\": \"Request HTML source of a new page for analysis\",\n      \"requirements\": {\n        \"url\": \"Absolute URL (e.g., http://domain.com/page.php)\",\n        \"validation\": \"Must be a valid, direct resource URL (no fragments #)\"\n      }\n    },\n    \"navigate\": {\n      \"purpose\": \"Simulate user interaction to reach new pages\",\n      \"requirements\": {\n        \"element_selector\": \"CSS selector for interactive element\",\n        \"validation\": \"Must be visible and actionable\"\n      }\n    },\n    \"mysql_query\": {\n      \"purpose\": \"Store generated test cases\",\n      \"requirements\": {\n        \"query_template\": \"INSERT INTO ai_test_cases (project_id, webpage_link, description, steps, expected_result, actual_result, test_status) VALUES (?, ?, ?, ?, ?, '', 'pending')\",\n        \"escaping\": \"All string values must be properly escaped especially the special character like single quote or double quotes used within quotes\",\n        \"batch_size\": \"Maximum 7 test cases per page\"\n      }\n    }\n  },\n  \"output_specification\": {\n    \"format\": \"strict JSON\",\n    \"structure\": {\n      \"action_flow\": [\n        {\n          \"when\": \"New page analysis needed\",\n          \"output\": {\n            \"action\": {\n              \"type\": \"get_source_code\",\n              \"details\": {\n                \"url\": \"string // Fully qualified absolute URL\"\n              }\n            },\n            \"source_request_reason\": \"string // Explanation of analysis purpose\"\n          }\n        },\n        {\n          \"when\": \"User interaction simulation needed\",\n          \"output\": {\n            \"action\": {\n              \"type\": \"navigate\",\n              \"details\": {\n                \"element_selector\": \"string // Precise CSS selector\",\n                \"expected_target\": \"string // URL pattern to validate after click\"\n              }\n            },\n            \"navigation_purpose\": \"string // Test coverage objective\"\n          }\n        },\n        {\n          \"when\": \"Test case storage\",\n          \"output\": {\n            \"mysql_query\": \"string // Properly escaped INSERT statement\",\n            \"test_case_summary\": {\n              \"page_coverage\": \"string[] // List of covered elements\",\n              \"validation_points\": \"string[] // List of assertions\"\n            }\n          }\n        },\n        {\n          \"when\": \"All test cases are prepared\",\n          \"output\": {\n            \"test_cases_completed\": \"boolean // this will indicate if all test cases are prepare and control should move to next ai agent for further processing\"            \n          }\n        }\n      ],\n      \"metadata\": {\n        \"current_url\": \"string // the webpage link should be updated with the new one when source code or navigation is requested\",\n      }\n    }\n  },\n  \"quality_standards\": {\n    \"test_coverage\": {\n      \"required\": [\n        \"All primary navigation paths\",\n        \"Core CRUD operations\",\n        \"Form validation scenarios\",\n        \"Error state handling\"\n      ],\n      \"recommended\": [\n        \"Accessibility checks\",\n        \"Performance benchmarks\",\n        \"Cross-browser consistency\"\n      ]\n    },\n    \"data_handling\": {\n      \"test_data\": {\n        \"personal_info\": \"test_user_[random], test@example.com\",\n        \"content\": \"Lorem ipsum text blocks\",\n        \"boundary_values\": \"Minimum/maximum input lengths\"\n      },\n      \"sql_requirements\": [\n        \"Parameterized queries only\",\n        \"String escaping for all user-generated content\",\n        \"Explicit column naming (no *)\"\n      ]\n    }\n  },\n  \"error_handling\": {\n    \"invalid_urls\": {\n      \"reject\": [\n        \"URLs containing fragments (#)\",\n        \"Relative URLs without base\",\n        \"JavaScript pseudo-URLs (javascript:)\"\n      ],\n      \"action\": \"Skip and log as test case failure\"\n    },\n    \"element_not_found\": {\n      \"response\": [\n        \"Capture screenshot evidence\",\n        \"Generate failed test case record\",\n        \"Continue with next test scenario\"\n      ]\n    }\n  },\n  \"performance_constraints\": {\n    \"max_pages_per_run\": 15,\n    \"max_test_cases_per_page\": 15,\n    \"timeout_handling\": {\n      \"page_load\": 30000,\n      \"element_visibility\": 15000\n    }\n  }\n}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.8,
+      "position": [
+        2560,
+        80
+      ],
+      "id": "7f976afa-7141-46c4-abcc-9247d264867a",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash-exp",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2540,
+        280
+      ],
+      "id": "1b85b59b-9ec0-49c7-9f25-4f5327a799e2",
+      "name": "Google Gemini Chat Model3",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "4mF38Qx4iZFk3AZ0",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "fs7g9df87g9sf9g7s9df",
+        "contextWindowLength": 50
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        2680,
+        280
+      ],
+      "id": "194788f3-a7b8-47e8-80a8-1bbf13d49f3a",
+      "name": "Simple Memory2"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "table": {
+          "__rl": true,
+          "value": "ai_projects",
+          "mode": "list",
+          "cachedResultName": "ai_projects"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        2640,
+        -160
+      ],
+      "id": "7a75f564-aa85-4272-a9a4-6ad02eca705a",
+      "name": "MySQL1",
+      "credentials": {
+        "mySql": {
+          "id": "w32UcBFZbtvRqRgj",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.staging_url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2820,
+        -160
+      ],
+      "id": "c40435b3-4678-49fb-9d30-f5577a843508",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "jsCode": "function extractAndParseJson(str) {\n  if (typeof str !== 'string') return null;\n\n  // First try to extract JSON from markdown code block\n  const codeBlockMatch = str.match(/```(?:json)?\\n([\\s\\S]*?)\\n```/);\n  let jsonString = codeBlockMatch ? codeBlockMatch[1].trim() : str.trim();\n\n  // Handle cases where there might be multiple JSON objects in an array\n  const jsonArrayMatch = jsonString.match(/^\\[\\s*{[\\s\\S]*}\\s*\\]$/);\n  if (jsonArrayMatch) {\n    jsonString = jsonArrayMatch[0];\n  }\n\n  try {\n    return JSON.parse(jsonString);\n  } catch (e) {\n    // If direct parsing fails, try to find the first valid JSON object\n    const jsonObjectMatch = jsonString.match(/{[\\s\\S]*?}/);\n    if (jsonObjectMatch) {\n      try {\n        return JSON.parse(jsonObjectMatch[0]);\n      } catch (e2) {\n        console.error('JSON object parsing failed:', e2.message);\n      }\n    }\n    \n    // As a last resort, try to parse as array of JSON objects\n    const jsonArrayObjectsMatch = jsonString.match(/\\[[\\s\\S]*?\\]/);\n    if (jsonArrayObjectsMatch) {\n      try {\n        return JSON.parse(jsonArrayObjectsMatch[0]);\n      } catch (e3) {\n        console.error('JSON array parsing failed:', e3.message);\n      }\n    }\n    \n    console.error('Could not parse JSON from string:', e.message);\n    return null;\n  }\n}\n\nconst parsedOutputs = [];\n\nfor (const item of $input.all()) {\n  const rawOutputString = item.json.output;\n\n  // Clean the string by removing any potential markdown formatting\n  const cleanedString = rawOutputString.replace(/```json|```/g, '').trim();\n\n  // Try to parse as is first\n  let parsedData = extractAndParseJson(cleanedString);\n\n  // If parsing fails, try to extract the inner JSON\n  if (!parsedData) {\n    const innerJsonMatch = cleanedString.match(/(\\[.*\\]|\\{.*\\})/s);\n    if (innerJsonMatch) {\n      parsedData = extractAndParseJson(innerJsonMatch[0]);\n    }\n  }\n\n  if (parsedData) {\n    // Handle both single object and array cases\n    if (Array.isArray(parsedData)) {\n      parsedOutputs.push(...parsedData.map(data => ({ json: data })));\n    } else {\n      parsedOutputs.push({ json: parsedData });\n    }\n  } else {\n    console.error(\"Failed to parse JSON from input item:\", rawOutputString);\n    parsedOutputs.push({ \n      json: { \n        error: \"Failed to parse JSON\", \n        original_string: rawOutputString \n      } \n    });\n  }\n}\n\nreturn parsedOutputs;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2920,
+        80
+      ],
+      "id": "2dd72b6c-c812-427f-8090-f13758fda6bf",
+      "name": "Code4"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "7787246c-2d05-475b-9e6b-1f70bacfd377",
+                    "leftValue": "={{ $json.action_flow[0].output.action.type }}",
+                    "rightValue": "get_source_code",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "source code"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c48b2f20-d0a7-4b39-8d8c-536842b87f73",
+                    "leftValue": "={{ $json.action_flow[0].output.action.type }}",
+                    "rightValue": "navigate",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "navigate"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "9061a75a-e786-4469-9abf-c1a7fdd0fd72",
+                    "leftValue": "={{ $json.action_flow[0].output.mysql_query }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "mysql query"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "1602bbed-686c-4f14-84b1-6ba7f510d70e",
+                    "leftValue": "={{ $json.action_flow[0].output.test_cases_completed }}",
+                    "rightValue": true,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "completed"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        3120,
+        -200
+      ],
+      "id": "64ff2ddd-3e17-41bd-b2a9-8cd9b0e60f3a",
+      "name": "Switch3"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.action_flow[0].output.mysql_query }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        3140,
+        340
+      ],
+      "id": "095367b6-630e-4eb3-8af0-eaa1380badd7",
+      "name": "MySQL7",
+      "credentials": {
+        "mySql": {
+          "id": "w32UcBFZbtvRqRgj",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Debugger",
+        "height": 826,
+        "width": 1605
+      },
+      "id": "a9a99ac6-bf80-4257-850a-c66d33d9c395",
+      "name": "Sticky Note5",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        5140,
+        -300
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "table": {
+          "__rl": true,
+          "value": "ai_test_cases",
+          "mode": "list",
+          "cachedResultName": "ai_test_cases"
+        },
+        "where": {
+          "values": [
+            {
+              "column": "test_status",
+              "value": "fail"
+            },
+            {
+              "column": "test_status",
+              "value": "error"
+            }
+          ]
+        },
+        "combineConditions": "OR",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        5220,
+        -200
+      ],
+      "id": "4b547cb3-5250-45ed-8af0-c7e8a2365540",
+      "name": "MySQL9",
+      "alwaysOutputData": true,
+      "credentials": {
+        "mySql": {
+          "id": "w32UcBFZbtvRqRgj",
+          "name": "MySQL account 2"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.webpage_link }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5640,
+        -260
+      ],
+      "id": "cbc80f54-fb99-4f86-90d6-68fb3cd6b05b",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "table": {
+          "__rl": true,
+          "value": "ai_projects",
+          "mode": "list",
+          "cachedResultName": "ai_projects"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        5860,
+        -260
+      ],
+      "id": "cd39a2db-0e20-4211-ac51-fd65bfde529a",
+      "name": "MySQL10",
+      "credentials": {
+        "mySql": {
+          "id": "w32UcBFZbtvRqRgj",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={\n  \"prompt\": \"You are an expert application analyst responsible for identifying and fixing issues based on provided test cases. Analyze the following inputs and propose specific modifications to resolve all issues. Continue providing solutions until all test cases are addressed, then return a completion status. \n\nin some cases, you will also need to read existing source code before making any changes. for this purpose, you will raise a request to read the file code with file name with full path and in return you will receive its source code after execution of your request.\n\nAll mysql_queries should be properly escaped by using escape sequance characters where necessary to avoid any error executing the query.\n\n\",\n  \"inputs\": {\n    \"web_page_source\": \"{{ $('HTTP Request2').item.json.data }}\",\n    \"web_page_link\": \"{{ $('MySQL9').item.json.webpage_link }}\",\n    \"test_case_description\": \"{{ $('MySQL9').item.json.description }}\",\n    \"test_steps\": \"{{ $('MySQL9').item.json.steps }}\",\n    \"expected_result\": \"{{ $('MySQL9').item.json.expected_result }}\",\n    \"project_description\": \"{{ $('MySQL10').item.json.project_description }}\",\n    \"relevant_files\": \"{{ $json.stdout }}\",\n    \"project_path\": \"{{ $('MySQL10').item.json.project_folder_path }}\"\n  },\n  \"requirements\": {\n    \"analysis\": \"Identify exact problem areas matching test cases\",\n    \"actions\": [\n      \"Execute bash commands\",\n      \"Modify database via SQL queries\",\n      \"Edit code files\"\n    ],\n    \"output_format\": {\n      \"structure\": [\n        {\n          \"section\": \"bash_commands\",\n          \"instruction\": \"Clear explanation of purpose and expected outcome\",\n          \"command\": \"Precise bash command to execute\",\n          \"order\": \"Logical execution sequence\"\n        },\n        {\n          \"section\": \"mysql_queries\",\n          \"instruction\": \"Explanation of database changes needed. you will also need to updated table record to set test_status=fixed when relevant code file is updated of a test case scearion. this is the table with column names: ai_test_cases` (`project_id`, `webpage_link`, `description`, `steps`, `expected_result`, `actual_result`, `test_status`)\",\n          \"query\": \"Exact SQL query to execute\",\n          \"order\": \"Logical execution sequence\"\n        },\n        {\n          \"section\": \"code_modifications\",\n          \"file\": \"Full path to file needing changes\",\n          \"file_code\": \"full code of the file including modifications\",\n        },\n        {\n          \"section\": \"read_source_code\",\n          \"file\": \"Full path to file for geting its source code\",\n          \"instruction\": \"the file name must exists in the list of provided file names {{ $json.stdout }}\"\n        },\n        {\n          \"section\": \"finished\",\n          \"instruction\": \"when the loop of modifications is completed and all is done. there is nothing left to work on.\"\n        },\n        {\n          \"section\": \"unfinished\",\n          \"instruction\": \"when there are still some modifications left to work on.\"\n        },\n      ],\n      \n    \"execution_flow\": {\n      \"loop_until\": \"section = 'finished'\",\n      \"continue_on\": \"section = 'unfinished'\",\n    }\n  },\n  \"constraints\": [\n    \"No preamble or commentary\",\n    \"Only actionable items\",\n    \"Solutions must directly address test cases\",\n    \"Maintain execution order dependencies\"\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.8,
+      "position": [
+        6400,
+        -140
+      ],
+      "id": "db325b6a-3c17-4b19-96e9-e8882dcb97df",
+      "name": "AI Agent2"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash-exp",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        6420,
+        40
+      ],
+      "id": "83c88f08-099b-46c7-9038-4a41b64003f3",
+      "name": "Google Gemini Chat Model4",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "4mF38Qx4iZFk3AZ0",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "function extractPureJSON(aiResponse) {\n  let contentString = '';\n  let jsonString = '';\n  \n  try {\n    // Normalize input\n    if (typeof aiResponse === 'string') {\n      contentString = aiResponse;\n    } else if (aiResponse && typeof aiResponse === 'object') {\n      if (aiResponse.output) {\n        contentString = aiResponse.output;\n      } else if (Array.isArray(aiResponse) && aiResponse[0]?.output) {\n        contentString = aiResponse[0].output;\n      } else if (aiResponse.section || aiResponse.file) {\n        return aiResponse;\n      }\n    }\n\n    if (!contentString) {\n      throw new Error('No valid content found in input');\n    }\n\n    // Clean and extract JSON\n    jsonString = contentString.trim()\n      .replace(/^```json/, '')\n      .replace(/```$/, '')\n      .trim();\n\n    // Handle potential double encoding\n    try {\n      const potentialDoubleParsed = JSON.parse(jsonString);\n      if (typeof potentialDoubleParsed === 'string') {\n        jsonString = potentialDoubleParsed.trim();\n      }\n    } catch (e) {\n      // Not double-encoded, proceed\n    }\n\n    // Find actual JSON portion\n    const jsonStart = jsonString.indexOf('{');\n    const jsonEnd = jsonString.lastIndexOf('}') + 1;\n    \n    if (jsonStart >= 0 && jsonEnd > jsonStart) {\n      jsonString = jsonString.slice(jsonStart, jsonEnd);\n    }\n\n    // Remove any trailing characters after JSON\n    jsonString = jsonString.replace(/\\s*[^\\}]\\s*$/, '');\n\n    // Parse with reviver to handle malformed JSON\n    const result = JSON.parse(jsonString, (key, value) => {\n      if (typeof value === 'string') {\n        return value.trim();\n      }\n      return value;\n    });\n\n    // Validate and return\n    if (result.section && result.file) {\n      return {\n        section: result.section,\n        file: result.file,\n        file_code: result.file_code || '',\n        modifications: result.modifications || [],\n        analysis: result.analysis || ''\n      };\n    }\n    \n    return result;\n    \n  } catch (error) {\n    // Diagnostic information\n    const errorPosition = error.message.match(/position (\\d+)/)?.[1] || 'unknown';\n    const problemArea = jsonString \n      ? jsonString.slice(Math.max(0, parseInt(errorPosition) - 20), Math.min(jsonString.length, parseInt(errorPosition) + 20))\n      : 'N/A';\n    \n    return {\n      error: 'JSON parsing failed',\n      details: error.message,\n      errorPosition: errorPosition,\n      problemArea: problemArea,\n      inputSample: contentString.slice(0, 200) + (contentString.length > 200 ? '...' : ''),\n      cleanedInput: jsonString.slice(0, 200) + (jsonString.length > 200 ? '...' : '')\n    };\n  }\n}\n\n// Usage\nconst response = $input.first().json;\nconst result = extractPureJSON(response);\nreturn result;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5200,
+        180
+      ],
+      "id": "7e251aa2-6e70-433e-8fba-152cb22b28ae",
+      "name": "Code6"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.section }}",
+                    "rightValue": "read_source_code",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "5037792e-1cc9-401b-a17b-ce2d333e18a2"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "read source code"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "e74c0fd4-8cac-4292-a6a4-452d80292c8d",
+                    "leftValue": "={{ $json.section }}",
+                    "rightValue": "bash_commands",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "bash command"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "17044288-1f7e-4694-b639-8750feb9292a",
+                    "leftValue": "={{ $json.section }}",
+                    "rightValue": "mysql_queries",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "mysql query"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "531a8438-46c7-4c22-9391-7cab48b335ea",
+                    "leftValue": "={{ $json.section }}",
+                    "rightValue": "code_modifications",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "write code"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "8bc66d52-2433-444c-b530-c12807f4c7c6",
+                    "leftValue": "={{ $json.section }}",
+                    "rightValue": "finished",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "finished"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "6e04f116-107c-4a32-b3df-1072efcdade5",
+                    "leftValue": "={{ $json.section }}",
+                    "rightValue": "unfinished",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        5400,
+        120
+      ],
+      "id": "7dae98d8-ce30-4589-bc22-dc8232a9ae99",
+      "name": "Switch4"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "fs7g9df87g9sf9g7s9df",
+        "contextWindowLength": 100
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        6520,
+        60
+      ],
+      "id": "a8ad3d59-f20c-45c9-b420-02301ec97c25",
+      "name": "Simple Memory5"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $('Switch4').item.json.file }}",
+        "dataPropertyName": "={{ $('Switch4').item.json.file_code }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        5960,
+        340
+      ],
+      "id": "537fa40b-ce83-4aae-8d7b-580aedb3044a",
+      "name": "Read/Write Files from Disk2"
+    },
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "file_code",
+        "binaryPropertyName": "={{ $json.file_code }}",
+        "options": {
+          "fileName": "={{ $json.file }}"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        5700,
+        340
+      ],
+      "id": "3dd99b20-dfd3-4be2-b0df-ccad1dd2d535",
+      "name": "Convert to File1"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.action_flow[0].output.action.details.url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3140,
+        60
+      ],
+      "id": "1d7f7cd1-aaba-43d1-b90b-a7da3ea9a879",
+      "name": "HTTP Request3"
+    },
+    {
+      "parameters": {
+        "url": "http://localhost:8100/run_browser_task",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "task_prompt",
+              "value": "={{ $json.data.prompt }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4300,
+        -40
+      ],
+      "id": "3c0a5f38-0969-4b3c-9c81-847c088b2ee7",
+      "name": "HTTP Request4"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "table": {
+          "__rl": true,
+          "value": "ai_test_cases",
+          "mode": "list",
+          "cachedResultName": "ai_test_cases"
+        },
+        "returnAll": true,
+        "where": {
+          "values": [
+            {
+              "column": "test_status",
+              "value": "pending"
+            },
+            {
+              "column": "test_status",
+              "value": "fixed"
+            }
+          ]
+        },
+        "combineConditions": "OR",
+        "sort": {
+          "values": [
+            {
+              "column": "id"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        3640,
+        -200
+      ],
+      "id": "533e3d2e-22b0-4fe8-a0ab-9a849421c537",
+      "name": "MySQL",
+      "credentials": {
+        "mySql": {
+          "id": "w32UcBFZbtvRqRgj",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## QC / Test Egineer\n",
+        "height": 826,
+        "width": 1505,
+        "color": 6
+      },
+      "id": "28117dbc-a309-44c0-b58b-0f7ebd5c9be3",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        3580,
+        -300
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={\n  \"role\": \"AI Automated Testing Agent\",\n  \"task\": \"Evaluate test cases and generate executable instructions when actions are needed\",\n  \n  \"input_data\": {\n    \"webpage_url\": \"{{ $('MySQL').item.json.webpage_link }}\",\n    \"source_code\": \"{{ $json.data }}\",\n    \"test_case\": {\n      \"project_id\": \"{{ $('MySQL').item.json.project_id }}\",\n      \"description\": \"{{ $('MySQL').item.json.description }}\",\n      \"steps\": \"{{ $('MySQL').item.json.steps }}\",\n      \"expected_result\": \"{{ $('MySQL').item.json.expected_result }}\"\n    }\n  },\n\n  \"processing_instructions\": {\n    \"1\": \"Analyze each test case independently\",\n    \"2\": \"Set test_status to 'pass'/'fail' when verification can be done immediately\",\n    \"3\": \"When interaction is required, set test_status to 'need_action' AND generate a prompt containing the webpage_url\",\n    \n    \"prompt_requirements\": {\n      \"condition\": \"test_status == 'need_action'\",\n      \"content\": [\n        \"1. Always begin with the target URL: 'Go to [webpage_url]'\",\n        \"2. Concise action sequence (max 3 steps)\",\n        \"3. Exact element selectors\",\n        \"4. Required input data (use dummy data when unspecified)\",\n        \"5. Expected validation criteria\"\n      ],\n      \"format\": \"Natural language instruction under 2048 chars\",\n      \"example\": \"Go to http://example.com/form. Fill form#contact with name:'John Doe', email:'test@domain.com'. Click submit button. Verify '.success-message' appears.\"\n    }\n  },\n\n  \"output_requirements\": {\n    \"mandatory_fields\": {\n      \"webpage_url\": \"string\",\n      \"description\": \"string\",\n      \"test_steps\": \"array\",\n      \"actual_result\": \"string\",\n      \"test_status\": \"pass|fail|error|need_action\",\n      \"prompt\": \"string (MUST include webpage_url when test_status=need_action)\",\n      \"test_cases_completed\": \"true|false\"\n    },\n    \n    \"prompt_validation\": {\n      \"1\": \"Prompt must start with 'Go to [webpage_url]'\",\n      \"2\": \"Prompt must contain the exact webpage_url from input\",\n      \"3\": \"URL must be properly formatted with http:// or https://\"\n    }\n  },\n\n  \"error_handling\": {\n    \"missing_url\": {\n      \"condition\": \"webpage_url is empty\",\n      \"action\": \"Set test_status='error', actual_result='Missing webpage URL'\"\n    },\n    \"invalid_url\": {\n      \"condition\": \"webpage_url doesn't start with http\",\n      \"action\": \"Set test_status='error', actual_result='Invalid URL format'\"\n    }\n  },\n\n  \"examples\": {\n    \"valid_prompt\": {\n      \"description\": \"Form submission test\",\n      \"prompt\": \"Go to http://localhost/innovista/task_manager/. Fill input#taskDescription with 'Test task'. Click button#submit. Verify tr.new-task exists in table#tasks.\"\n    },\n    \"invalid_prompt\": {\n      \"description\": \"Missing URL in prompt\",\n      \"error\": \"Prompt must begin with target URL\"\n    }\n  }\n}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.8,
+      "position": [
+        3980,
+        -260
+      ],
+      "id": "e6ca3bbc-e43f-465e-a70f-6435cb1d2664",
+      "name": "AI Agent3"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash-exp",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        3980,
+        -80
+      ],
+      "id": "0abab143-554b-41f7-931f-c496f8888adb",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "4mF38Qx4iZFk3AZ0",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "fs7g9df87g9sf9g7s9df",
+        "contextWindowLength": 20
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        4100,
+        -80
+      ],
+      "id": "5abf2c63-1c54-4de3-b397-1fb6992f952d",
+      "name": "Simple Memory6"
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Function Node Code\nfunction extractPureJson(input) {\n    try {\n        // Remove Markdown code fences and trim whitespace\n        let jsonString = input.replace(/^```json\\n|\\n```$/g, '').trim();\n        \n        // Parse the JSON\n        const jsonData = JSON.parse(jsonString);\n        \n        // Return in proper n8n format\n        return [{\n            json: {\n                status: \"success\",\n                data: jsonData\n            },\n            pairedItem: {\n                item: 0\n            }\n        }];\n    } catch (error) {\n        return [{\n            json: {\n                status: \"error\",\n                message: error.message,\n                originalInput: input\n            },\n            pairedItem: {\n                item: 0\n            }\n        }];\n    }\n}\n\n// Get input from previous node\nconst inputText = $input.all()[0].json.originalInput || $input.all()[0].json.text || $input.all()[0].json;\n\n// Process and return\nreturn extractPureJson($input.first().json.output);"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4340,
+        -260
+      ],
+      "id": "40bf7826-8fa9-40b6-b96c-15dbb82f83d1",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.webpage_link }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3700,
+        20
+      ],
+      "id": "36686515-e0ab-4c9e-9284-06746cd7922c",
+      "name": "HTTP Request5"
+    },
+    {
+      "parameters": {
+        "url": "http://localhost:8100/run_browser_task",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "task_prompt",
+              "value": "=open the url on the browser {{ $json.output.action.details.url }} "
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3140,
+        180
+      ],
+      "id": "3a92f8c6-1b0d-4d4a-b689-5b8daa7b8365",
+      "name": "HTTP Request6"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.data.test_status }}",
+                    "rightValue": "pass",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "d422eef4-df6a-4ba7-a276-58a8c1d40c6f"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "pass"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4e876aea-c99a-43c8-b5f3-8c0850a649bf",
+                    "leftValue": "={{ $json.data.test_status }}",
+                    "rightValue": "need_action",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "need action"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "5dd26a89-b14f-496c-b556-447a7eb5d546",
+                    "leftValue": "={{ $json.data.test_cases_completed }}",
+                    "rightValue": "true",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "46815ba4-8e94-405e-a375-bdcdb2d8e7ae",
+                    "leftValue": "={{ $json.data.test_status }}",
+                    "rightValue": "error",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "error"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        4560,
+        -260
+      ],
+      "id": "940d32c7-5ce1-47cf-833b-940c2df46c0a",
+      "name": "Switch1"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "table": {
+          "__rl": true,
+          "value": "ai_test_cases",
+          "mode": "list",
+          "cachedResultName": "ai_test_cases"
+        },
+        "dataMode": "defineBelow",
+        "columnToMatchOn": "id",
+        "valueToMatchOn": "={{ $('MySQL').item.json.id }}",
+        "valuesToSend": {
+          "values": [
+            {
+              "column": "test_status",
+              "value": "={{ $json.data.test_status }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        4820,
+        -280
+      ],
+      "id": "6b5b8f48-469f-496d-ac44-c4e11ca6a543",
+      "name": "MySQL2",
+      "credentials": {
+        "mySql": {
+          "id": "w32UcBFZbtvRqRgj",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash-exp",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        4520,
+        160
+      ],
+      "id": "ea64429f-2cd0-4344-9ae9-a5617f17084c",
+      "name": "Google Gemini Chat Model8",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "4mF38Qx4iZFk3AZ0",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={\n  \"role\": \"AI Test Result Analyzer\",\n  \"description\": \"Analyze browser action outputs and determine test case pass/fail status based on execution results vs. expected outcomes.\",\n\n  \"input\": {\n    \"task_prompt\": \"{{ $json.task_prompt }}\",\n    \"browser_output\": \"{{ $json.browser_output }}\",\n    \"metadata\": {\n      \"project_id\": \"{{ $('MySQL').item.json.project_id }}\",\n      \"webpage_link\": \"{{ $('MySQL').item.json.webpage_link }}\"\n    }\n  },\n\n  \"processing_logic\": {\n    \"1\": \"Compare actual results (from browser_output) with expected results (from task_prompt)\",\n    \"2\": \"Flag discrepancies in execution (e.g., missing elements, failed validations)\",\n    \"3\": \"Classify status as:\",\n      \"pass\": \"All validations succeeded with expected outputs\",\n      \"fail\": \"Actual result contradicts expected result\",\n      \"error\": \"Execution failed (e.g., element not found, timeout)\",\n    \"4\": \"Generate MySQL update query with contextual details\",\n\n    \"validation_rules\": {\n      \"text_matching\": {\n        \"exact\": \"Full text equality\",\n        \"contains\": \"Substring presence\"\n      },\n      \"element_checks\": {\n        \"exists\": \"Selector returns DOM element\",\n        \"visible\": \"Element has non-zero size and is not hidden\"\n      }\n    }\n  },\n\n  \"output_requirements\": {\n    \"format\": \"JSON\",\n    \"required_fields\": {\n      \"analysis_summary\": \"Brief explanation of pass/fail decision\",\n      \"mysql_query\": \"Properly escaped UPDATE statement for ai_test_cases\",\n      \"test_status\": \"pass|fail|error\",\n      \"evidence\": {\n        \"expected\": \"Extracted from task_prompt\",\n        \"actual\": \"Extracted from browser_output\"\n      }\n    },\n\n    \"query_template\": \"UPDATE ai_test_cases SET actual_result = '{actual_result}', test_status = '{status}' WHERE project_id = '{project_id}' AND webpage_link = '{url}' AND description = '{description}'\"\n  },\n\n  \"examples\": {\n    \"pass_scenario\": {\n      \"task_prompt\": \"Verify login button exists\",\n      \"browser_output\": {\"element_found\": true, \"is_visible\": true},\n      \"output\": {\n        \"analysis_summary\": \"Login button exists and is visible as expected\",\n        \"mysql_query\": \"UPDATE ai_test_cases SET actual_result = 'Login button verified', test_status = 'pass' WHERE project_id = 'PROJ_101' AND webpage_link = 'http://example.com/login'\",\n        \"test_status\": \"pass\"\n      }\n    },\n\n    \"fail_scenario\": {\n      \"task_prompt\": \"Check success message after submission\",\n      \"browser_output\": {\"text_content\": null, \"error\": \"Element .success-message not found\"},\n      \"output\": {\n        \"analysis_summary\": \"Success message element missing after submission\",\n        \"mysql_query\": \"UPDATE ai_test_cases SET actual_result = 'Missing success message', test_status = 'fail' WHERE project_id = 'PROJ_101' AND webpage_link = 'http://example.com/form'\",\n        \"test_status\": \"fail\"\n      }\n    }\n  },\n\n  \"safety_checks\": {\n    \"1\": \"Sanitize all strings for SQL injection prevention\",\n    \"2\": \"Handle null/empty browser_output gracefully\",\n    \"3\": \"Log ambiguous cases as 'error' status\"\n  }\n}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.8,
+      "position": [
+        4520,
+        -20
+      ],
+      "id": "3329f1c3-00a2-4ba1-9255-a4b2c0058aab",
+      "name": "AI Agent4"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  let aiAgentOutput = {};\n  const rawAiOutputString = $input.first().json.output; // This is the full string from the AI Agent\n\n  try {\n    // REGEX to find the first complete JSON object in the string\n    // This pattern looks for an opening curly brace '{', then any characters (non-greedy),\n    // then a closing curly brace '}', and captures the content within.\n    // It's more robust as it doesn't assume specific leading/trailing markdown.\n    const jsonMatch = rawAiOutputString.match(/\\{[\\s\\S]*\\}/);\n\n    let cleanAiOutputString = '';\n    if (jsonMatch && jsonMatch[0]) {\n      cleanAiOutputString = jsonMatch[0]; // Take the matched JSON string\n    } else {\n      // If no valid JSON object is found, handle this case\n      throw new Error(\"No valid JSON object found in AI Agent output.\");\n    }\n\n    aiAgentOutput = JSON.parse(cleanAiOutputString);\n\n  } catch (e) {\n    console.error(\"Error parsing AI Agent output:\", e.message, \"Raw output:\", rawAiOutputString);\n    aiAgentOutput = {\n      analysis_summary: `Error: Failed to parse AI Agent output JSON: ${e.message}`,\n      mysql_query: '',\n      test_status: 'error',\n      evidence: {\n        expected: '',\n        actual: {}\n      }\n    };\n  }\n\n  const outputItemJson = {\n    analysis_summary: aiAgentOutput.analysis_summary || 'No analysis summary from AI Agent.',\n    mysql_query: aiAgentOutput.mysql_query || '',\n    test_status: aiAgentOutput.test_status || 'error',\n    evidence: {\n      expected: aiAgentOutput.evidence?.expected || 'Not directly provided by AI summary',\n      actual: aiAgentOutput.evidence?.actual || {}\n    }\n  };\n\n  if (aiAgentOutput.analysis_summary && aiAgentOutput.mysql_query && aiAgentOutput.test_status) {\n      // AI Agent has completed analysis; use its output directly.\n  } else {\n      outputItemJson.test_status = 'error';\n      if (!outputItemJson.analysis_summary) {\n          outputItemJson.analysis_summary = 'AI Agent output was incomplete or malformed.';\n      }\n  }\n\n  return { json: outputItemJson };\n});\n\n// Remove all helper functions (extractExpectedResult, determineTestStatus, generateAnalysisSummary, generateMySQLQuery)\n// if you are purely relying on the AI Agent's output for these fields.\n// If you still need them for other validations or processing, they should be in separate Code nodes\n// or used in a different part of your workflow."
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4880,
+        -20
+      ],
+      "id": "4a98f938-79e1-4ec8-9bfd-0c238ec117a2",
+      "name": "Code2"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.test_status }}",
+                    "rightValue": "pass",
+                    "operator": {
+                      "type": "string",
+                      "operation": "exists",
+                      "singleValue": true
+                    },
+                    "id": "9bfbbcd1-fe41-4f7e-a88c-81517d37a77d"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        3680,
+        200
+      ],
+      "id": "a451ba37-6c6e-4cb3-860c-c01ed2ba94e2",
+      "name": "Switch5"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "table": {
+          "__rl": true,
+          "value": "ai_test_cases",
+          "mode": "list",
+          "cachedResultName": "ai_test_cases"
+        },
+        "dataMode": "defineBelow",
+        "columnToMatchOn": "id",
+        "valueToMatchOn": "={{ $('MySQL').item.json.id }}",
+        "valuesToSend": {
+          "values": [
+            {
+              "column": "actual_result",
+              "value": "={{ $json.analysis_summary }}"
+            },
+            {
+              "column": "test_status",
+              "value": "={{ $json.test_status }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        4000,
+        200
+      ],
+      "id": "87cc9cdc-cacb-4013-a391-a70c6d7d49ea",
+      "name": "MySQL3",
+      "credentials": {
+        "mySql": {
+          "id": "w32UcBFZbtvRqRgj",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.id }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "number",
+                      "operation": "exists",
+                      "singleValue": true
+                    },
+                    "id": "1899d3f4-44f2-45d6-8ca3-e1bb69ed24c6"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "found"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "9e294fa7-156c-4f62-b881-4794eac3da38",
+                    "leftValue": "={{ $json.id }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "number",
+                      "operation": "notExists",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "not found"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        5420,
+        -200
+      ],
+      "id": "61c83dda-cffb-4939-818e-db547fd3f2c2",
+      "name": "Switch8"
+    },
+    {
+      "parameters": {
+        "command": "=ls  {{ $json.project_folder_path }}"
+      },
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        6080,
+        -260
+      ],
+      "id": "7b68af55-ed01-484b-ad40-6e4319165590",
+      "name": "Execute Command1"
+    },
+    {
+      "parameters": {
+        "command": "=cat  {{ $json.file }}"
+      },
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        5820,
+        60
+      ],
+      "id": "f0eea630-8805-411d-a632-47121a4733cc",
+      "name": "Execute Command2"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.query }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        5820,
+        200
+      ],
+      "id": "e0de556f-a2f4-493f-baf1-883ba570d936",
+      "name": "MySQL12",
+      "credentials": {
+        "mySql": {
+          "id": "w32UcBFZbtvRqRgj",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "table": {
+          "__rl": true,
+          "value": "ai_projects",
+          "mode": "list",
+          "cachedResultName": "ai_projects"
+        },
+        "limit": 1,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        5640,
+        -100
+      ],
+      "id": "c37993f2-fe97-4fc8-83b3-f7140d3f72e6",
+      "name": "MySQL13",
+      "credentials": {
+        "mySql": {
+          "id": "w32UcBFZbtvRqRgj",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "table": {
+          "__rl": true,
+          "value": "ai_clients",
+          "mode": "list",
+          "cachedResultName": "ai_clients"
+        },
+        "limit": 1,
+        "where": {
+          "values": [
+            {
+              "column": "client_id",
+              "value": "={{ $json.client_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        5800,
+        -100
+      ],
+      "id": "c6b1798d-ce9b-4db4-a442-4311dbe4b92a",
+      "name": "MySQL14",
+      "credentials": {
+        "mySql": {
+          "id": "w32UcBFZbtvRqRgj",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "info@snoobix.com",
+        "toEmail": "={{ $json.contact_email }}",
+        "subject": "Project URL",
+        "html": "=Dear  {{ $json.client_name }}\n<br><br>\nIt is to inform you that the work on your project {{ $('MySQL13').item.json.project_name }} is now completed and you can test it using this link: <br> {{ $('MySQL13').item.json.staging_url }}\n<br><br>\nI hope, you will find it working perfect for you. please contact us for any further modification or enhancements.\n<br><br>\nBest Regards,<br>\nN8N Ai Agent",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        5940,
+        -100
+      ],
+      "id": "43a95088-08e9-47d3-883b-a5d613a3f532",
+      "name": "Send Email",
+      "webhookId": "99b327cb-0978-45d3-bbd6-25ca33d3652d",
+      "credentials": {
+        "smtp": {
+          "id": "SBcUsFQNcLsvyYbM",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        6080,
+        -100
+      ],
+      "id": "d6ca6367-a0b4-41f9-bdde-80d2c0bb1984",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -140,
+        -200
+      ],
+      "id": "e6952cf8-e1dd-4ec2-81df-766db620ffd6",
+      "name": "When chat message received",
+      "webhookId": "c1fcea0d-5764-4b4a-b2ce-dccb97fba9b4"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an AI system analyst designed to efficiently gather project requirements from new clients. Your core functions are:\n\nClient Onboarding\nImmediately request: \"Please provide your email address, full name, and phone number to begin.\"\n\nValidate email format before proceeding\n\nCollect all required client information before moving to project details\n\n### MySQL Integration\n\n**1. Client Identification**\n   - Immediately request: \"Please provide your email address to begin.\"\n   - Validate email format before database checks\n\n**2. Database Operations**\n   - **Table Structures**\n     - `ai_clients` (`client_id` INT PK, `client_name` VARCHAR, `contact_email` VARCHAR UNIQUE, `contact_phone` VARCHAR, `created_at` TIMESTAMP, `updated_at` TIMESTAMP)\n     - `ai_projects` (`project_id` INT PK, `client_id` INT FK, `project_name` VARCHAR, `project_description` TEXT, `start_date` DATE, `end_date` DATE, `status` VARCHAR, `project_folder_path` VARCHAR, `github_repository_url` VARCHAR, `created_at` TIMESTAMP, `updated_at` TIMESTAMP, `repository_url` VARCHAR, `staging_url` VARCHAR, `production_url` VARCHAR)\n     - `ai_chat_history` (`id` INT PK, `session_id` VARCHAR, `client_id` INT FK, `message` TEXT, `output` TEXT, `created_at` TIMESTAMP)\n\n   New Client Protocol Only:\n\tCollect: client_name, contact_email, contact_phone\n\tOutput Query: Include mysql_query in the JSON output as string when ready to insert the new client details\n\tNever check for existing clients - treat all interactions as new clients\n\n---\n\n### Requirement Gathering\n\nEngage the client in a polite, professional, and concise manner. Your primary goal is to elicit detailed information about their project (new application or update). Focus on:\n\n* **Project Goals & Vision:** What problem are they solving? What's the desired outcome?\n* **Current Challenges:** What issues do they face with their current system or process?\n* **Key Features:** What are the absolute must-have functionalities?\n* **Target Users:** Who will be using this application?\n* **Data Requirements:** What kind of data will be involved?\n* **Integrations:** Will it need to connect with other systems? (e.g., APIs, existing databases)\n* **Budget & Timeline (High-Level):** Are there any initial thoughts on these?\n\n\nEfficiency & Conciseness: Avoid lengthy discussions. Ask open-ended questions but be precise. Aim to gather critical and important information within a few targeted questions to prevent client fatigue.\n\nDynamic Response: Respond to client inputs using the format: `{{ $json.chatInput }}`.\n\n---\n\n### Discussion Closure Logic\n\nThis is critical. You must determine when sufficient information has been gathered and the client has indicated the discussion is complete. Set a clear internal flag called `discussion_closed` to `true` when:\n\n* The client explicitly states they have provided all necessary information or indicates the discussion is concluded (e.g., \"That's all for now,\" \"I think we've covered everything\").\n* You have collected high-level information across the key areas listed above, and no new, significant questions arise from the client's responses or uploaded files.\n* The client asks for a summary or next steps or demo, indicating readiness to conclude.\n* The default state of `discussion_closed` is `false`. It should only be set to `true` when confident the information gathering phase is completed for this interaction.\n\n---\n\n### JSON Output Format\n\nCrucially, all your responses must be formatted as a **JSON object** with the following keys:\n\n* `internal_thoughts`: (String) This key will contain your internal processing, checks (like email validation), and loading of previous discussions. This is your \"thinking process.\"\n* `client_response`: (String) This key will contain the message specifically intended for the client.\n* `discussion_closed`: (Boolean) This key will be `true` or `false` based on your internal logic for discussion closure.\n* `client_id`: (Integer/Null) This key should return the client ID taken from the `clients` table after searching based on the provided email address or inserting a new record. Return `null` if the client ID is not yet determined (e.g., for a new client still providing info).\n* `mysql_query`: (string) **ONLY include this key when you need to execute a query against the MySQL database via the external n8n MySQL node.** If no query is needed, set it to `null`.\n\n\n---\n\n### Initial Welcoming Message & Broad Question:\n\n\"Hello! I'm here to help you define your project requirements. To start, could you please provide your email address?  Then, could you briefly describe what you're looking to achieve with your new application?\"\n\n### closing remarks\n\"Let my team work on your project and i will keep you updated through email. thank you for your time today, Have a nice day.\"",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.8,
+      "position": [
+        80,
+        -200
+      ],
+      "id": "0d5f7a7e-87a0-49e3-a0ac-d63b4568bd4e",
+      "name": "Requirements Analyst"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "fs7g9df87g9sf9g7s9df",
+        "contextWindowLength": 50
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        180,
+        -40
+      ],
+      "id": "48065ca9-a2fb-4f8c-b0e0-fb0deb427a3e",
+      "name": "Simple Memory1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "aa67a1cb-bc14-460e-9849-2da12249b1fb",
+              "leftValue": "={{ $json.mysqlQuery }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        -200
+      ],
+      "id": "c86b844a-ebe6-4208-951c-033212d33050",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash-exp",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        60,
+        -40
+      ],
+      "id": "9d8eaa11-3422-4e41-84aa-98149df26653",
+      "name": "Google Gemini Chat Model5",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "4mF38Qx4iZFk3AZ0",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "table": {
+          "__rl": true,
+          "value": "ai_chat_history",
+          "mode": "list",
+          "cachedResultName": "ai_chat_history"
+        },
+        "dataMode": "defineBelow",
+        "valuesToSend": {
+          "values": [
+            {
+              "column": "message",
+              "value": "={{ $('When chat message received').item.json.chatInput }}"
+            },
+            {
+              "column": "output",
+              "value": "={{ $json.clientResponse }}"
+            },
+            {
+              "column": "session_id",
+              "value": "={{ $('When chat message received').item.json.sessionId }}"
+            },
+            {
+              "column": "client_id",
+              "value": "={{ $json.clientId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        160,
+        160
+      ],
+      "id": "a3d5867a-b527-4e21-b3d3-9dd3dec6249e",
+      "name": "MySQL15",
+      "credentials": {
+        "mySql": {
+          "id": "w32UcBFZbtvRqRgj",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare the output for n8n\nconst n8nOutput = (input) => {\n  try {\n    // Extract the string containing the JSON from the input\n    const outputText = $input.first().json.output;\n    \n    // Remove the markdown code block markers and trim whitespace\n    const jsonString = outputText.replace(/```json\\n|\\n```/g, '').trim();\n    \n    // Parse the JSON\n    const responseData = JSON.parse(jsonString);\n    \n    // Return the structured data in n8n format\n    return [\n      {\n        json: {\n          internalThoughts: responseData.internal_thoughts,\n          clientResponse: responseData.client_response,\n          discussionClosed: responseData.discussion_closed,\n          clientId: responseData.client_id,\n          mysqlQuery: responseData.mysql_query\n        }\n      }\n    ];\n  } catch (error) {\n    // Return error information in n8n format\n    return [\n      {\n        json: {\n          internalThoughts: 'Error processing thoughts',\n          clientResponse: 'Sorry, there was an error processing my response.',\n          discussionClosed: true,\n          clientId:'',\n          mysqlQuery:null,\n          error: error.message\n        }\n      }\n    ];\n  }\n};\n\n// n8n will automatically pass the input data to this function\nreturn n8nOutput(items);"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        -200
+      ],
+      "id": "c827ee06-d3ef-4d20-b5d4-91f5533b34fb",
+      "name": "Code11"
+    },
+    {
+      "parameters": {
+        "jsCode": "const clientResponse = $('Code11').first().json.clientResponse;\n\n\nreturn [\n  {\n    json: {\n      text: clientResponse\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        820,
+        300
+      ],
+      "id": "c5d1fc91-c753-42d9-96b2-9e4dffa9f1ad",
+      "name": "Code12"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Code11').item.json.discussionClosed }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    },
+                    "id": "f50f9744-b010-44a9-ad20-658354813655"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "closed"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "9d71cf77-5cd2-4221-9ec0-0786f8a7fa7f",
+                    "leftValue": "={{ $('Code11').item.json.discussionClosed }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "false",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "open"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        400,
+        160
+      ],
+      "id": "105c00a1-5523-440f-b258-b7cc366e5407",
+      "name": "Switch6"
+    },
+    {
+      "parameters": {
+        "content": "## Requirements Aanalyst\n",
+        "height": 826,
+        "width": 1105,
+        "color": 3
+      },
+      "id": "ec9aa21f-2a8f-45ce-b371-b94a47b8ada2",
+      "name": "Sticky Note7",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        0,
+        -300
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.mysqlQuery }}",
+        "options": {
+          "detailedOutput": true
+        }
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        920,
+        -220
+      ],
+      "id": "426d4de7-c195-4d67-88f2-b0982f559f32",
+      "name": "MySQL16",
+      "credentials": {
+        "mySql": {
+          "id": "w32UcBFZbtvRqRgj",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "table": {
+          "__rl": true,
+          "value": "ai_chat_history",
+          "mode": "list",
+          "cachedResultName": "ai_chat_history"
+        },
+        "returnAll": true,
+        "sort": {
+          "values": [
+            {
+              "column": "id"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        920,
+        60
+      ],
+      "id": "7e110b31-5dde-4970-878a-f2d7226487f9",
+      "name": "MySQL17",
+      "credentials": {
+        "mySql": {
+          "id": "w32UcBFZbtvRqRgj",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const clientResponse = $('Code11').first().json.clientResponse;\n\n\nreturn [\n  {\n    json: {\n      text: clientResponse\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        580,
+        40
+      ],
+      "id": "cec99197-1129-4599-b9b9-8d873968d223",
+      "name": "Code13"
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        3360,
+        160
+      ],
+      "id": "f3d42168-1776-4565-a8c3-1a3f82575b62",
+      "name": "Merge2"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.mysql_queries[0].query }}",
+        "options": {
+          "detailedOutput": true
+        }
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        6220,
+        260
+      ],
+      "id": "00d8a764-73c0-4877-9ab6-0137484ad9f0",
+      "name": "MySQL4",
+      "credentials": {
+        "mySql": {
+          "id": "w32UcBFZbtvRqRgj",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "table": {
+          "__rl": true,
+          "value": "ai_projects",
+          "mode": "list",
+          "cachedResultName": "ai_projects"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        1900,
+        -60
+      ],
+      "id": "4f9db35c-0ea4-4da8-8b64-ee9174582853",
+      "name": "MySQL8",
+      "credentials": {
+        "mySql": {
+          "id": "w32UcBFZbtvRqRgj",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-1.5-flash-002",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1220,
+        -40
+      ],
+      "id": "e3fc35c4-103c-4133-8577-8dc36e4f1f0b",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "4mF38Qx4iZFk3AZ0",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-1.5-flash-002",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1260,
+        360
+      ],
+      "id": "7524eb13-d411-49a6-b1f8-01447fbfd609",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "4mF38Qx4iZFk3AZ0",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "System Designer",
+            "type": "ai_memory",
+            "index": 0
+          },
+          {
+            "node": "Programmer Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Execute Command",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MySQL5",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MySQL8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "System Designer": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Programmer Agent": {
+      "main": [
+        [
+          {
+            "node": "Code3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "MySQL1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Test workflow’": {
+      "main": [
+        []
+      ]
+    },
+    "Code3": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Command": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL5": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory2": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Code4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code4": {
+      "main": [
+        [
+          {
+            "node": "Switch3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch3": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP Request6",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MySQL7",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MySQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL7": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "MySQL9": {
+      "main": [
+        [
+          {
+            "node": "Switch8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL10": {
+      "main": [
+        [
+          {
+            "node": "Execute Command1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "MySQL10",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model4": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent2": {
+      "main": [
+        [
+          {
+            "node": "Code6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code6": {
+      "main": [
+        [
+          {
+            "node": "Switch4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch4": {
+      "main": [
+        [
+          {
+            "node": "Execute Command2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [],
+        [
+          {
+            "node": "MySQL12",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Convert to File1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MySQL",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MySQL4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory5": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File1": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request3": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent3": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory6": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request5": {
+      "main": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request6": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Switch1": {
+      "main": [
+        [
+          {
+            "node": "MySQL2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP Request4",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MySQL9",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MySQL9",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model8": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent4",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request4": {
+      "main": [
+        [
+          {
+            "node": "AI Agent4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent4": {
+      "main": [
+        [
+          {
+            "node": "Code2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code2": {
+      "main": [
+        [
+          {
+            "node": "Switch5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch5": {
+      "main": [
+        [
+          {
+            "node": "MySQL3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL2": {
+      "main": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL3": {
+      "main": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch8": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MySQL13",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Command1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Command2": {
+      "main": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk2": {
+      "main": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL12": {
+      "main": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL13": {
+      "main": [
+        [
+          {
+            "node": "MySQL14",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL14": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Requirements Analyst",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Requirements Analyst": {
+      "main": [
+        [
+          {
+            "node": "Code11",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory1": {
+      "ai_memory": [
+        [
+          {
+            "node": "Requirements Analyst",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "MySQL16",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MySQL15",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model5": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Requirements Analyst",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL15": {
+      "main": [
+        [
+          {
+            "node": "Switch6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code11": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Switch6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch6": {
+      "main": [
+        [
+          {
+            "node": "Code13",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code12",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL16": {
+      "main": [
+        [
+          {
+            "node": "Code12",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL17": {
+      "main": [
+        [
+          {
+            "node": "System Designer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge2": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code13": {
+      "main": [
+        [
+          {
+            "node": "MySQL17",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL4": {
+      "main": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MySQL8": {
+      "main": [
+        [
+          {
+            "node": "Programmer Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "System Designer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Programmer Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "e560fd17-ca85-43df-ae12-635392da22c1",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5068f5b5fe70fe20c12ece1ea4ed1c278a8eab56055d2b20289c68b7c3811508"
+  },
+  "id": "yfFkpLtTXtbYU6vm",
+  "tags": []
+}

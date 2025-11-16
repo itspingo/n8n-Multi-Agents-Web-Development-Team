@@ -1,0 +1,115 @@
+-- Database Schema for AI-Powered Web Development Agency
+
+-- Defines the different roles AI agents can have
+CREATE TABLE agent_roles (
+    role_id INT AUTO_INCREMENT PRIMARY KEY,
+    role_name VARCHAR(100) NOT NULL UNIQUE COMMENT 'e.g., Supervisor, System Analyst, Frontend Developer, Tester',
+    description TEXT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+
+-- Stores information about clients
+drop table IF EXISTS clients;
+CREATE TABLE clients (
+    client_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    company_name VARCHAR(255) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Stores information about each development project
+drop table IF EXISTS projects;
+CREATE TABLE projects (
+    project_id INT AUTO_INCREMENT PRIMARY KEY,
+    client_id INT NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    description TEXT NULL,
+    status ENUM(
+        'Pending', 'Analysis', 'Design', 'Development', 'Testing',
+        'Deployment', 'Completed', 'On Hold', 'Cancelled'
+    ) NOT NULL DEFAULT 'Pending',
+    repository_url VARCHAR(512) NULL COMMENT 'Link to the Git repository',
+    staging_url VARCHAR(512) NULL COMMENT 'URL for the staging environment',
+    production_url VARCHAR(512) NULL COMMENT 'URL for the production environment',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (client_id) REFERENCES clients(client_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- The core table for managing workflow tasks
+drop table IF EXISTS tasks;
+CREATE TABLE tasks (
+    task_id INT AUTO_INCREMENT PRIMARY KEY,
+    project_id INT NOT NULL,
+    parent_task_id INT NULL COMMENT 'For hierarchical tasks (feature -> sub-tasks)',
+    assigned_role_id INT NULL COMMENT 'Which agent role should execute this task',
+    status ENUM(
+        'Pending', 'Ready', 'In Progress', 'Blocked',
+        'Review', 'Completed', 'Failed', 'Cancelled'
+    ) NOT NULL DEFAULT 'Pending' COMMENT 'Current status of the task',
+    title VARCHAR(255) NOT NULL COMMENT 'Concise title of the task',
+    specifications JSON NULL COMMENT 'Detailed requirements, input data, links (JSON format recommended)',
+    results JSON NULL COMMENT 'Output data, links to reports/artifacts, commit hashes, error messages (JSON format recommended)',
+    priority INT NOT NULL DEFAULT 0 COMMENT 'Task priority (higher value means higher priority)',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
+    started_at TIMESTAMP NULL COMMENT 'Timestamp when the task processing started',
+    completed_at TIMESTAMP NULL COMMENT 'Timestamp when the task processing finished (successfully or failed)'
+    
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Manages dependencies between tasks (e.g., Task B depends on Task A)
+drop table IF EXISTS task_dependencies;
+CREATE TABLE task_dependencies (
+    dependency_id INT AUTO_INCREMENT PRIMARY KEY,
+    task_id INT NOT NULL COMMENT 'The task that has a dependency',
+    depends_on_task_id INT NOT NULL COMMENT 'The task that must be completed first',
+    required_status ENUM('Completed') NOT NULL DEFAULT 'Completed' COMMENT 'Required status of the prerequisite task',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_dependency (task_id, depends_on_task_id) -- Prevent duplicate dependencies
+   
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Logs interactions with clients or between agents if necessary
+drop table IF EXISTS client_interactions;
+CREATE TABLE client_interactions (
+    interaction_id INT AUTO_INCREMENT PRIMARY KEY,
+    client_id INT NULL, -- Nullable if interaction is internal or pre-client creation
+    project_id INT NULL COMMENT 'Link interaction to a project if applicable',
+    agent_role_id INT NULL COMMENT 'Which agent role handled/logged this (e.g., Supervisor)',
+    channel VARCHAR(50) NULL COMMENT 'e.g., Email, Chat, Form, Internal',
+    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    summary TEXT NULL COMMENT 'Optional AI-generated summary',
+    transcript LONGTEXT NULL COMMENT 'Full text/data of the interaction',
+    status ENUM(
+        'Received', 'Processing', 'Processed', 'Requires Action', 'Action Complete'
+    ) NOT NULL DEFAULT 'Received',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP
+   
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- (Optional) Alternative/Complement to storing artifacts in tasks.results JSON
+-- Consider using this if artifact management becomes complex
+drop table IF EXISTS artifacts;
+CREATE TABLE artifacts (
+    artifact_id INT AUTO_INCREMENT PRIMARY KEY,
+    project_id INT NOT NULL,
+    task_id INT NOT NULL,
+    agent_role_id INT NULL COMMENT 'Which agent role produced this artifact',
+    artifact_type ENUM(
+        'CodeCommit', 'TestReport', 'TestCaseSet', 'DeploymentLog',
+        'DesignFile', 'SchemaDefinition', 'URL', 'Other'
+    ) NOT NULL,
+    description TEXT NULL,
+    location VARCHAR(1024) NOT NULL COMMENT 'e.g., Git commit hash, file path/S3 URL, direct URL, JSON data',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+   
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+

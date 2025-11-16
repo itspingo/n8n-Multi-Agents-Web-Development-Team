@@ -1,0 +1,8 @@
+I have built this n8n based workflow that works as a team of AI Agents to provide an end-to-end solution of web-development life cycle.
+
+There are multiple AI-agents involved to perfom different tasks of web development life cycle starting from requirements gathering about client project to system design including database, folders and files with code, test case scenario generation and execution using browser and marking the test case pass or fail. Another AI agent works to debug the issues if test case is marked as fail. 
+
+At last, client receives an email with URL of his project to test it online.
+
+So, this is how, it executes whole web development life cycle with the help of multiple AI agents without intervention of human being at any stage.
+
