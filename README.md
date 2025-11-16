@@ -4,8 +4,9 @@ This project presents an **end-to-end autonomous web development solution** powe
 
 This workflow simulates the entire web development lifecycle, from initial concept to final deployment and testing, with **zero human intervention**.
 
----
 
+<img src="https://raw.githubusercontent.com/itspingo/n8n-Multi-Agents-Web-Development-Team/refs/heads/main/project%20image.jpeg" />
+---
 ### ✨ Key Features
 
 * **Complete Lifecycle Automation:** Handles requirements gathering, system design, coding, testing, and deployment.
